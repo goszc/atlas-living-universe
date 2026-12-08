@@ -8,6 +8,8 @@ import {
   WebGLRenderer,
 } from 'three';
 import { CameraDirector } from './camera/CameraDirector';
+import { FullscreenEffect } from './scene/FullscreenEffect';
+import { genesisFragmentShader, horizonFragmentShader } from './shaders/fullscreen';
 import { InputController } from './core/InputController';
 import { Post } from './core/Post';
 import { QualityManager } from './core/QualityManager';
@@ -16,7 +18,7 @@ import { World } from './scene/World';
 import type { BodyId, CelestialBody, QualityState } from './types';
 import { Interface } from './ui/Interface';
 import { Soundscape } from './ui/Soundscape';
-import { clamp, damp, smoothstep } from './utils/math';
+import { clamp, damp, easeInOutCubic, smoothstep } from './utils/math';
 
 interface SequenceState {
   active: boolean;
@@ -41,6 +43,16 @@ export class AtlasExperience {
   private post!: Post;
   private input!: InputController;
 
+  private horizonEffect!: FullscreenEffect;
+  private genesisEffect!: FullscreenEffect;
+  private entryActive = false;
+  private entryTime = 0;
+  private entryStage = -1;
+  private entryFinalShown = false;
+  private entryBoost = 0;
+  private genesisActive = false;
+  private genesisTime = 0;
+  private genesisStage = -1;
   private readonly clock = new Clock(true);
   private universeTime = 0;
   private paused = false;
@@ -82,6 +94,9 @@ export class AtlasExperience {
       onSection: (index) => this.goToSection(index),
       onAction: (action) => this.handleAction(action),
       onDossierClose: () => this.closeDossier(),
+      onDossierAction: () => this.handleDossierAction(),
+      onEntryReturn: () => this.exitEntry(),
+      onGenesis: () => this.startGenesis(),
     });
 
     const params = new URLSearchParams(window.location.search);
@@ -146,6 +161,17 @@ export class AtlasExperience {
     this.post = new Post(this.renderer, this.world.scene, this.camera);
     this.post.setSize(window.innerWidth, window.innerHeight, this.quality.pixelRatio);
     this.applyQuality(this.quality.state, false);
+
+    this.horizonEffect = new FullscreenEffect(this.world.scene, horizonFragmentShader, {
+      uTime: { value: 0 },
+      uProgress: { value: 0 },
+      uOpacity: { value: 0 },
+    });
+    this.genesisEffect = new FullscreenEffect(this.world.scene, genesisFragmentShader, {
+      uTime: { value: 0 },
+      uProgress: { value: 0 },
+      uOpacity: { value: 0 },
+    });
 
     this.input = new InputController(this.canvas, {
       onPointer: (clientX, clientY, ndcX, ndcY, overCanvas) =>
@@ -280,7 +306,7 @@ export class AtlasExperience {
     if (body) this.selectBody(body);
   }
 
-  private handleKey(action: 'next' | 'prev' | 'pause' | 'autopilot' | 'home' | 'escape' | 'quality' | 'free'): void {
+  private handleKey(action: 'next' | 'prev' | 'pause' | 'autopilot' | 'home' | 'escape' | 'quality' | 'free' | 'genesis'): void {
     if (!this.entered) return;
     switch (action) {
       case 'next':
@@ -304,8 +330,13 @@ export class AtlasExperience {
       case 'free':
         this.toggleFreeFlight();
         break;
+      case 'genesis':
+        this.startGenesis();
+        break;
       case 'escape':
-        if (this.director.isFree) this.leaveFreeFlight();
+        if (this.entryActive) this.exitEntry();
+        else if (this.genesisActive) this.finishGenesis();
+        else if (this.director.isFree) this.leaveFreeFlight();
         else if (this.ui.isDossierOpen()) this.closeDossier();
         break;
       default:
@@ -313,7 +344,7 @@ export class AtlasExperience {
     }
   }
 
-  private handleAction(action: 'audio' | 'autopilot' | 'pause' | 'home' | 'quality' | 'free'): void {
+  private handleAction(action: 'audio' | 'autopilot' | 'pause' | 'home' | 'quality' | 'free' | 'genesis'): void {
     switch (action) {
       case 'audio':
         void this.toggleAudio();
@@ -332,6 +363,9 @@ export class AtlasExperience {
         break;
       case 'free':
         this.toggleFreeFlight();
+        break;
+      case 'genesis':
+        this.startGenesis();
         break;
       default:
         break;
@@ -450,6 +484,147 @@ export class AtlasExperience {
     this.ui.showToast('RETURNING TO THE FIELD', 1800);
   }
 
+  private handleDossierAction(): void {
+    const focused = this.director.focusedBody;
+    if (focused?.meta.id === 'vesper') this.startEntry();
+    else this.closeDossier();
+  }
+
+  private startEntry(): void {
+    if (!this.entered || this.entryActive || this.genesisActive) return;
+    const vesper = this.world.bodies.find((body) => body.meta.id === 'vesper');
+    if (!vesper) return;
+    this.leaveFreeFlight(false);
+    this.stopSequence();
+    this.ui.closeDossier();
+    if (this.director.focusedBody?.meta.id !== 'vesper') this.director.focus(vesper);
+    this.post.setLensEnabled(true);
+    this.entryActive = true;
+    this.entryTime = 0;
+    this.entryStage = -1;
+    this.entryFinalShown = false;
+    this.entryBoost = 0;
+    this.director.startDescent();
+    this.director.setDescent(0);
+    this.horizonEffect.setVisible(true);
+    this.horizonEffect.setUniform('uOpacity', 0);
+    this.horizonEffect.setUniform('uProgress', 0);
+    this.ui.setEntry(true);
+    this.ui.setEntryStage('APPROACHING EVENT HORIZON');
+    this.ui.showEntryFinal(false);
+    this.ui.setAutopilot(false);
+    this.lastAutopilot = false;
+    this.audio.surge(1);
+  }
+
+  private updateEntry(dt: number): void {
+    if (!this.entryActive) return;
+    this.entryTime += dt;
+    const t = this.entryTime;
+    this.director.setDescent(easeInOutCubic(clamp(t / 7.5, 0, 1)));
+    this.entryBoost = smoothstep(0, 7.0, t);
+    this.horizonEffect.setUniform('uTime', this.universeTime);
+    this.horizonEffect.setUniform('uProgress', clamp(t / 10.0, 0, 1));
+    this.horizonEffect.setUniform('uOpacity', smoothstep(5.2, 8.2, t));
+
+    const stages = [
+      { at: 0, text: 'APPROACHING EVENT HORIZON' },
+      { at: 2.2, text: 'TIDAL FORCES / SPAGHETTIFICATION' },
+      { at: 4.2, text: 'TIME DILATION / CLOCK RATE TO ZERO' },
+      { at: 6.2, text: 'PHOTON SPHERE / 1.5 RS' },
+      { at: 8.2, text: 'CROSSING THE HORIZON' },
+    ];
+    for (let i = stages.length - 1; i >= 0; i--) {
+      if (t >= stages[i].at && this.entryStage < i) {
+        this.entryStage = i;
+        this.ui.setEntryStage(stages[i].text);
+        break;
+      }
+    }
+
+    if (t > 10.5 && !this.entryFinalShown) {
+      this.entryFinalShown = true;
+      this.ui.showEntryFinal(true);
+    }
+  }
+
+  private exitEntry(): void {
+    if (!this.entryActive) return;
+    this.entryActive = false;
+    this.entryBoost = 0;
+    this.horizonEffect.setVisible(false);
+    this.ui.setEntry(false);
+    this.ui.showEntryFinal(false);
+    this.director.clearDescent();
+    this.director.unfocus();
+    this.ui.wipe(() => {
+      this.director.goToSection(6);
+      this.lastSection = 6;
+      this.ui.setSection(6, true);
+    });
+  }
+
+  private startGenesis(): void {
+    if (this.entryActive || this.genesisActive) return;
+    if (!this.entered) this.enter();
+    this.leaveFreeFlight(false);
+    this.stopSequence();
+    this.ui.closeDossier();
+    this.director.setAutopilot(false);
+    this.ui.setAutopilot(false);
+    this.lastAutopilot = false;
+    this.director.home();
+    this.post.setLensEnabled(false);
+    this.genesisActive = true;
+    this.genesisTime = 0;
+    this.genesisStage = -1;
+    this.genesisEffect.setVisible(true);
+    this.genesisEffect.setUniform('uOpacity', 1);
+    this.genesisEffect.setUniform('uProgress', 0);
+    this.ui.setGenesis(true);
+    this.ui.setGenesisStage('PLANCK EPOCH');
+    this.audio.surge(1);
+  }
+
+  private updateGenesis(dt: number): void {
+    if (!this.genesisActive) return;
+    this.genesisTime += dt;
+    const t = clamp(this.genesisTime / 18.0, 0, 1);
+    this.genesisEffect.setUniform('uTime', this.universeTime);
+    this.genesisEffect.setUniform('uProgress', t);
+    this.genesisEffect.setUniform('uOpacity', 1 - smoothstep(0.86, 1.0, t));
+
+    const stages = [
+      { at: 0.0, text: 'PLANCK EPOCH' },
+      { at: 0.16, text: 'INFLATION / 10^-32 S' },
+      { at: 0.34, text: 'FIRST LIGHT' },
+      { at: 0.55, text: 'REIONIZATION' },
+      { at: 0.74, text: 'THE COSMIC WEB' },
+      { at: 0.9, text: 'THE LIVING UNIVERSE' },
+    ];
+    for (let i = stages.length - 1; i >= 0; i--) {
+      if (t >= stages[i].at && this.genesisStage < i) {
+        this.genesisStage = i;
+        this.ui.setGenesisStage(stages[i].text);
+        break;
+      }
+    }
+
+    if (t >= 1) this.finishGenesis();
+  }
+
+  private finishGenesis(): void {
+    if (!this.genesisActive) return;
+    this.genesisActive = false;
+    this.post.setLensEnabled(true);
+    this.genesisEffect.setVisible(false);
+    this.ui.setGenesis(false);
+    this.director.home();
+    this.lastSection = 0;
+    this.ui.setSection(0, true);
+    this.ui.showToast('THE LIVING UNIVERSE', 3000);
+  }
+
   private startSequence(): void {
     this.sequence = { active: true, elapsed: 0, env: 0, stage: 0, dossierShown: false };
     this.ui.setSequence(true, 'APPROACHING EVENT HORIZON');
@@ -562,6 +737,8 @@ export class AtlasExperience {
     const dt = Math.min(rawDt, 0.05);
 
     if (!this.paused) {
+      if (this.entryActive) this.updateEntry(dt);
+      else if (this.genesisActive) this.updateGenesis(dt);
       this.updateSequence(dt);
       const timeScale = 1 - this.sequence.env * 0.55;
       this.universeTime += dt * timeScale;
@@ -575,13 +752,17 @@ export class AtlasExperience {
     this.world.update(this.universeTime, worldDt, this.camera, this.renderer.getPixelRatio(), this.pointer);
     this.director.update(dt, this.universeTime);
 
+    this.horizonEffect.update(this.camera);
+    this.genesisEffect.update(this.camera);
+    const boost = this.entryActive ? Math.max(this.sequence.env, this.entryBoost) : this.sequence.env;
     this.post.updateLens(
       this.world.blackHole.group.position,
       this.camera,
       this.world.blackHole.horizonRadius,
       this.universeTime,
-      this.sequence.env,
+      boost,
     );
+    this.post.setSequence(boost);
     this.post.render(this.universeTime);
 
     this.updateHover();
@@ -726,6 +907,10 @@ export class AtlasExperience {
       pause: (value: boolean) => {
         if (this.paused !== value) this.togglePause();
       },
+      entry: () => this.startEntry(),
+      exitEntry: () => this.exitEntry(),
+      genesis: () => this.startGenesis(),
+      finishGenesis: () => this.finishGenesis(),
       quality: (mode: 'auto' | 'high' | 'low') => {
         this.applyQuality(this.quality.setMode(mode), true);
       },
@@ -761,6 +946,8 @@ export class AtlasExperience {
     this.input?.dispose();
     this.world?.dispose();
     this.post?.dispose();
+    this.horizonEffect?.dispose();
+    this.genesisEffect?.dispose();
     this.renderer?.dispose();
     void this.audio.dispose();
     this.ui.dispose();

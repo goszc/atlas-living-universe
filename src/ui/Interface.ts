@@ -5,8 +5,11 @@ import { clamp } from '../utils/math';
 export interface InterfaceHandlers {
   onEnter: () => void;
   onSection: (index: number) => void;
-  onAction: (action: 'audio' | 'autopilot' | 'pause' | 'home' | 'quality' | 'free') => void;
+  onAction: (action: 'audio' | 'autopilot' | 'pause' | 'home' | 'quality' | 'free' | 'genesis') => void;
   onDossierClose: () => void;
+  onDossierAction: () => void;
+  onEntryReturn: () => void;
+  onGenesis: () => void;
 }
 
 function byId<T extends HTMLElement = HTMLElement>(id: string): T {
@@ -38,6 +41,12 @@ export class Interface {
   private readonly captionTotal = byId('caption-total');
   private readonly flight = byId('flight');
   private readonly flightSpeedValue = byId('flight-speed');
+  private readonly entry = byId('entry');
+  private readonly entryStage = byId('entry-stage');
+  private readonly entryFinal = byId('entry-final');
+  private readonly genesis = byId('genesis');
+  private readonly genesisStage = byId('genesis-stage');
+  private readonly introGenesis = byId<HTMLButtonElement>('intro-genesis');
   private readonly rail = byId('rail');
   private readonly scrollCue = byId('scroll-cue');
   private readonly topbarCoord = byId('topbar-coord');
@@ -124,6 +133,7 @@ export class Interface {
           | 'home'
           | 'quality'
           | 'free'
+          | 'genesis'
           | undefined;
         if (action) this.handlers.onAction(action);
       });
@@ -131,8 +141,10 @@ export class Interface {
 
     byId('home-brand').addEventListener('click', () => this.handlers.onAction('home'));
     this.dossierClose.addEventListener('click', () => this.handlers.onDossierClose());
-    this.dossierAction.addEventListener('click', () => this.handlers.onDossierClose());
+    this.dossierAction.addEventListener('click', () => this.handlers.onDossierAction());
     byId('flight-exit').addEventListener('click', () => this.handlers.onAction('free'));
+    byId('entry-return').addEventListener('click', () => this.handlers.onEntryReturn());
+    this.introGenesis.addEventListener('click', () => this.handlers.onGenesis());
   }
 
   setLoading(progress: number, status: string): void {
@@ -235,6 +247,10 @@ export class Interface {
     this.dossierTitle.textContent = meta.name;
     this.dossierClass.textContent = meta.type;
     this.dossierDesc.textContent = meta.description;
+    const actionLabel = this.dossierAction.querySelector('span');
+    if (actionLabel) {
+      actionLabel.textContent = meta.id === 'vesper' ? 'CROSS THE EVENT HORIZON' : 'RESUME THE JOURNEY';
+    }
     this.dataDistance.textContent = meta.distance;
     this.dataDiameter.textContent = meta.diameter;
     this.dataPeriod.textContent = meta.period;
@@ -291,6 +307,31 @@ export class Interface {
 
   setFlightSpeed(speed: number): void {
     this.flightSpeedValue.textContent = String(Math.round(speed));
+  }
+
+  setEntry(on: boolean): void {
+    document.body.classList.toggle('is-entry', on);
+    this.entry.setAttribute('aria-hidden', String(!on));
+    this.entryFinal.classList.remove('is-visible');
+    if (on) this.hideLabel();
+  }
+
+  setEntryStage(text: string): void {
+    this.entryStage.textContent = text;
+  }
+
+  showEntryFinal(on: boolean): void {
+    this.entryFinal.classList.toggle('is-visible', on);
+  }
+
+  setGenesis(on: boolean): void {
+    document.body.classList.toggle('is-genesis', on);
+    this.genesis.setAttribute('aria-hidden', String(!on));
+    if (on) this.hideLabel();
+  }
+
+  setGenesisStage(text: string): void {
+    this.genesisStage.textContent = text;
   }
 
   setQuality(state: QualityState): void {

@@ -31,7 +31,7 @@ import {
 import { mulberry32, randomRange } from '../utils/math';
 
 const HORIZON_RADIUS = 24;
-const DISK_INNER = 30;
+const DISK_INNER = 26;
 const DISK_OUTER = 178;
 const PARTICLE_INNER = 32;
 const PARTICLE_OUTER = 186;
@@ -89,7 +89,7 @@ export class BlackHole {
           uOpacity: { value: config.opacity },
           uInner: { value: DISK_INNER },
           uOuter: { value: DISK_OUTER },
-          uHot: { value: new Color('#fff4dd') },
+          uHot: { value: new Color('#ffe9c4') },
           uMid: { value: new Color('#ffb15a') },
           uOuterColor: { value: new Color('#ff4a1c') },
           uCenter: { value: new Vector3() },
@@ -104,7 +104,7 @@ export class BlackHole {
         side: DoubleSide,
       });
       const disk = new Mesh(
-        new RingGeometry(DISK_INNER, DISK_OUTER, 384, 24),
+        new RingGeometry(DISK_INNER, DISK_OUTER, 768, 48),
         material,
       );
       disk.rotation.x = -Math.PI / 2;
@@ -134,7 +134,7 @@ export class BlackHole {
       blending: AdditiveBlending,
       side: DoubleSide,
     });
-    this.halo = new Mesh(new PlaneGeometry(150, 150), this.haloMaterial);
+    this.halo = new Mesh(new PlaneGeometry(170, 170), this.haloMaterial);
     this.halo.frustumCulled = false;
     this.halo.renderOrder = 6;
     this.group.add(this.halo);
@@ -266,7 +266,7 @@ export class BlackHole {
   setPulse(amount: number): void {
     const intensity = 1 + amount * 0.65;
     this.haloMaterial.uniforms.uOpacity.value = intensity;
-    this.lensedArcMaterial.uniforms.uOpacity.value = 0.5 * intensity;
+    this.lensedArcMaterial.uniforms.uOpacity.value = 0.85 * intensity;
     for (let i = 0; i < this.diskMaterials.length; i++) {
       this.diskMaterials[i].uniforms.uOpacity.value = this.diskBaseOpacities[i] * intensity;
     }

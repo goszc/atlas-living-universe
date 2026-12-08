@@ -71,7 +71,7 @@ void main() {
   color *= 1.0 - smoothstep(0.86, 1.0, r) * 0.74;
 
   if (alpha < 0.001) discard;
-  gl_FragColor = vec4(color * alpha * 1.85, 1.0);
+  gl_FragColor = vec4(color * alpha * 2.05, 1.0);
 }
 `;
 
@@ -202,7 +202,7 @@ void main() {
 
   vec3 color = mix(uAmber, uWhite, saturate(ring * 1.6));
   color = mix(color, uOuter, smoothstep(0.58, 0.9, r) * 0.25);
-  gl_FragColor = vec4(color * alpha * 1.8, 1.0);
+  gl_FragColor = vec4(color * alpha * 1.4, 1.0);
 }
 `;
 
@@ -286,5 +286,29 @@ void main() {
   if (d > 1.0) discard;
   float core = pow(1.0 - d, 2.5);
   gl_FragColor = vec4(vColor * core * vAlpha * 1.8, 1.0);
+}
+`;
+
+export const blackHoleShadowFragmentShader = /* glsl */ `
+uniform sampler2D tDiffuse;
+uniform vec2 uCenter;
+uniform float uRadius;
+uniform float uAspect;
+uniform float uActive;
+uniform float uMask;
+
+varying vec2 vUv;
+
+void main() {
+  vec4 scene = texture2D(tDiffuse, vUv);
+  if (uActive < 0.001 || uMask < 0.001) {
+    gl_FragColor = scene;
+    return;
+  }
+  vec2 p = (vUv - uCenter) * vec2(uAspect, 1.0) / max(uRadius, 0.0008);
+  float r = length(p);
+  float inside = smoothstep(0.945, 1.0, r);
+  float keep = mix(1.0, inside, uMask);
+  gl_FragColor = vec4(scene.rgb * keep, scene.a);
 }
 `;

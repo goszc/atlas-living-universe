@@ -58,6 +58,7 @@ export class CameraDirector {
   private pointerSmooth = new Vector2();
   private dragging = false;
   private sequence = 0;
+  private descent = 0;
 
   private freeActive = false;
   private freeBlend = 0;
@@ -337,6 +338,22 @@ export class CameraDirector {
     this.sequence = clamp(amount, 0, 1);
   }
 
+  startDescent(): void {
+    this.descent = 0;
+  }
+
+  setDescent(amount: number): void {
+    this.descent = clamp(amount, 0, 1);
+  }
+
+  clearDescent(): void {
+    this.descent = 0;
+  }
+
+  get isDescending(): boolean {
+    return this.descent > 0.001;
+  }
+
   update(dt: number, time: number): void {
     const safeDt = Math.min(dt, 0.05);
     this.pointerSmooth.x = damp(this.pointerSmooth.x, this.pointer.x, 3.2, safeDt);
@@ -425,6 +442,19 @@ export class CameraDirector {
       this.finalPosition.lerp(this.freePosition, this.freeBlend);
       this.finalQuat.slerp(this.freeQuaternion, this.freeBlend);
       targetFov = lerp(targetFov, 55, this.freeBlend);
+    }
+
+    if (this.descent > 0.001 && this.focusBodyInternal?.meta.id === 'vesper') {
+      const bhPos = this.focusBodyInternal.getPosition(this.scratchA);
+      const theta = this.focusTheta + this.focusYaw;
+      const phi = clamp(this.focusPhi + this.focusPitch, 0.16, Math.PI - 0.16);
+      const dir = this.scratchB.set(Math.sin(phi) * Math.cos(theta), Math.cos(phi), Math.sin(phi) * Math.sin(theta));
+      const eased = smootherstep(0, 1, this.descent);
+      const distance = lerp(this.focusDistance, 40, eased);
+      this.finalPosition.copy(bhPos).addScaledVector(dir, distance);
+      this.finalTarget.copy(bhPos);
+      this.lookAtQuaternion(this.finalPosition, this.finalTarget, this.finalQuat);
+      targetFov = lerp(this.getFocusFov(), 82, eased);
     }
 
     this.applyCamera(this.finalPosition, this.finalTarget, targetFov, safeDt, this.finalQuat);

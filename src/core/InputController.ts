@@ -7,7 +7,7 @@ export interface InputHandlers {
   onTap: (clientX: number, clientY: number, ndcX: number, ndcY: number) => void;
   onPointerLeave: () => void;
   onFreeFlightIntent: () => void;
-  onKey: (action: 'next' | 'prev' | 'pause' | 'autopilot' | 'home' | 'escape' | 'quality' | 'free') => void;
+  onKey: (action: 'next' | 'prev' | 'pause' | 'autopilot' | 'home' | 'escape' | 'quality' | 'free' | 'genesis') => void;
 }
 
 /**
@@ -194,6 +194,9 @@ export class InputController {
         break;
       case 'KeyF':
         this.handlers.onKey('free');
+        break;
+      case 'KeyG':
+        this.handlers.onKey('genesis');
         break;
       case 'Escape':
         this.handlers.onKey('escape');

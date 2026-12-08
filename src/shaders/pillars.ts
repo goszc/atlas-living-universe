@@ -150,3 +150,140 @@ void main() {
   gl_FragColor = vec4(color * alpha * 1.8, 1.0);
 }
 `;
+
+export const pillarPlaneVertexShader = /* glsl */ `
+uniform vec2 uSize;
+varying vec2 vUv;
+varying vec3 vWorldPos;
+varying vec3 vNormalW;
+
+void main() {
+  vUv = uv;
+  vec3 local = vec3(position.x * uSize.x, position.y * uSize.y, 0.0);
+  vec4 world = modelMatrix * vec4(local, 1.0);
+  vWorldPos = world.xyz;
+  vNormalW = normalize(mat3(modelMatrix) * vec3(0.0, 0.0, 1.0));
+  gl_Position = projectionMatrix * viewMatrix * world;
+}
+`;
+
+export const pillarDustFragmentShader = /* glsl */ `
+${glslMath}
+
+uniform sampler2D uNoise;
+uniform float uTime;
+uniform float uSeed;
+uniform float uOpacity;
+uniform float uLit;
+uniform vec3 uDust;
+uniform vec3 uWarm;
+uniform vec3 uCool;
+
+varying vec2 vUv;
+varying vec3 vWorldPos;
+varying vec3 vNormalW;
+
+void main() {
+  float y = clamp(vUv.y, 0.0, 1.0);
+  vec2 p = vUv * 2.0 - 1.0;
+
+  // The column is wider at the base and tapers into eroded fingers at the top.
+  float taper = mix(1.06, 0.5, smoothstep(0.06, 0.96, y));
+  float px = p.x / taper;
+
+  vec2 q = vec2(p.x * 0.7 + uSeed * 3.17, y * 1.15 + uSeed * 1.7);
+  float n1 = texture2D(uNoise, q * 0.31 + vec2(0.0, uTime * 0.0012)).r;
+  float n2 = texture2D(uNoise, q * 0.86 + vec2(0.37, 0.11) - vec2(0.0, uTime * 0.0018)).g;
+  float n3 = texture2D(uNoise, q * 2.35 + vec2(0.73, 0.41)).b;
+  float n4 = texture2D(uNoise, q * 5.1 - vec2(0.21, 0.53)).a;
+
+  float wobble = (n1 - 0.5) * 0.5 + (n2 - 0.5) * 0.2;
+  float edge = abs(px) + wobble;
+
+  float body = smoothstep(1.02, 0.52, edge);
+  body *= smoothstep(0.0, 0.055, y);
+  body *= 1.0 - smoothstep(0.93, 1.0, y) * 0.5;
+  float erosion = smoothstep(0.24, 0.62, n2 * 0.68 + n3 * 0.32);
+  body *= 0.18 + 0.82 * erosion;
+  body = clamp(body, 0.0, 1.0);
+  if (body < 0.008) discard;
+
+  float striation = n2 * 0.5 + n3 * 0.35 + n4 * 0.15;
+  vec3 N = normalize(vNormalW);
+  vec3 V = normalize(cameraPosition - vWorldPos);
+  float rim = pow(1.0 - abs(dot(N, V)), 1.5);
+  float litSide = smoothstep(-0.45, 0.9, px) * uLit;
+  float top = smoothstep(0.46, 1.0, y);
+
+  vec3 color = uDust;
+  color += uWarm * rim * (0.22 + 0.62 * litSide);
+  color += uWarm * top * smoothstep(0.45, 0.96, abs(px)) * 0.5;
+  color += uCool * rim * (1.0 - litSide) * 0.2;
+  color += uWarm * pow(striation, 3.0) * 0.09;
+
+  float alpha = body * uOpacity * (0.72 + striation * 0.28);
+  gl_FragColor = vec4(color, alpha);
+}
+`;
+
+export const pillarGlowFragmentShader = /* glsl */ `
+${glslMath}
+
+uniform sampler2D uNoise;
+uniform float uTime;
+uniform float uSeed;
+uniform float uOpacity;
+uniform vec3 uWarm;
+uniform vec3 uCool;
+
+varying vec2 vUv;
+
+void main() {
+  float y = clamp(vUv.y, 0.0, 1.0);
+  vec2 p = vUv * 2.0 - 1.0;
+  float taper = mix(1.05, 0.52, smoothstep(0.05, 0.96, y));
+  float px = p.x / taper;
+
+  vec2 q = vec2(p.x * 0.6 + uSeed * 2.7, y * 1.3 + uSeed * 1.1);
+  float n1 = texture2D(uNoise, q * 0.4 + vec2(0.0, uTime * 0.001)).r;
+  float n2 = texture2D(uNoise, q * 1.3 + 0.41).g;
+
+  float wobble = (n1 - 0.5) * 0.55 + (n2 - 0.5) * 0.2;
+  float silhouette = exp(-pow((abs(px) + wobble) / 0.92, 2.0) * 2.1);
+  float veil = smoothstep(0.0, 0.12, y) * (1.0 - smoothstep(0.82, 1.02, y));
+  float halo = pow(silhouette, 2.2) * veil;
+  float rim = smoothstep(0.6, 1.0, abs(px) + wobble) * veil;
+
+  float heat = smoothstep(0.15, 0.95, y);
+  vec3 color = mix(uCool, uWarm, heat);
+  float alpha = (halo * 0.1 + rim * 0.2) * uOpacity * (0.55 + n2 * 0.45);
+  if (alpha < 0.002) discard;
+  gl_FragColor = vec4(color * alpha * 1.5, 1.0);
+}
+`;
+
+export const pillarBaseFragmentShader = /* glsl */ `
+${glslMath}
+
+uniform sampler2D uNoise;
+uniform float uTime;
+uniform float uSeed;
+uniform float uOpacity;
+uniform vec3 uColorA;
+uniform vec3 uColorB;
+
+varying vec2 vUv;
+
+void main() {
+  vec2 p = vUv * 2.0 - 1.0;
+  float d = length(p * vec2(1.0, 2.6));
+  float n1 = texture2D(uNoise, vUv * 0.7 + vec2(uSeed, uTime * 0.0015)).r;
+  float n2 = texture2D(uNoise, vUv * 1.8 - vec2(uSeed * 2.0, uTime * 0.001)).g;
+  float cloud = smoothstep(0.3, 0.75, n1 * 0.65 + n2 * 0.35);
+  float mask = smoothstep(1.0, 0.05, d);
+  float alpha = mask * cloud * uOpacity;
+  if (alpha < 0.002) discard;
+  vec3 color = mix(uColorA, uColorB, cloud);
+  gl_FragColor = vec4(color * alpha * 1.25, 1.0);
+}
+`;

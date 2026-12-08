@@ -10,13 +10,14 @@ A procedural, cinematic Three.js universe. A star, a nebula, a star-forming nurs
 
 - **Vela Prime** — a custom GLSL plasma star with a layered corona, ejections and a breathing limb.
 - **The Veil** — layered volumetric nebula banks, procedural cloud shaders, dark dust occlusion and instanced bokeh.
-- **The Pillars** — a procedural stellar nursery: eroded dust columns, luminous dust rims, a newborn cluster with a cross-flare, and a glowing gas sea. A new observation section, 04 of 08.
+- **The Pillars** ? a procedural stellar nursery: eroded dust columns with finger crowns, ionized gas, a newborn cluster and a cross-flare. A new observation section, 04 of 08.
 - **Three worlds** — Nyx (obsidian with sparse magenta fissures), Thalassa (deep ocean, cloud shell and scattering) and Aurelia (a gas giant with a seamless, shadowed ring system and a moon).
-- **Vesper-9** — a rebuilt black hole: a sheared 3D-turbulence accretion disc, a thin photon ring, a lensed-disc halo, infalling accretion sparks, a particle jet, and a screen-space gravitational lens.
+- **Vesper-9** ? a rebuilt black hole: a sheared 3D accretion disc, a razor photon ring, a lensed far-side arc, infalling sparks and a screen-space gravitational lens. Open its dossier and choose **CROSS THE EVENT HORIZON** for the entry sequence.
 - **Free flight** — press `WASD` anywhere (or `F`) to detach from the cinematic rail, look around by dragging, and fly through the entire universe. `Q/E` changes altitude, `Shift` boosts, the wheel changes speed. Click any body to fly back into an observation; `Esc` returns to the journey.
 - **A living sky** — 14,000 stars in parallax layers, a galactic band, meteor streaks and a procedural atmospheric backdrop.
-- **A camera with intent** — eight scroll-driven sections, live keyframes that follow the planets, click-to-observe flights, orbit and zoom, autopilot and an event-horizon sequence.
-- **A quiet interface** — editorial title sequence, object identification, observation dossier, journey rail, a free-flight HUD and procedural WebAudio sound (muted by default).
+- **A camera with intent** ? eight scroll-driven sections, live keyframes that follow the planets, click-to-observe flights, orbit and zoom, autopilot, an event-horizon descent and a Big Bang genesis.
+- **Genesis** ? a Big Bang sequence from the Planck epoch and inflation to first light, reionization and the cosmic web, resolving into the living universe. Press `G` or **WITNESS THE BEGINNING**.
+- **A quiet interface** ? editorial title sequence, object identification, observation dossier, journey rail, a free-flight HUD and procedural WebAudio sound (muted by default).
 
 | | |
 |---|---|
@@ -52,7 +53,8 @@ Requires a current desktop browser with **WebGL 2** and hardware acceleration en
 | `Shift` | Boost speed |
 | `Wheel` in free flight | Adjust flight speed |
 | `F` | Toggle free flight |
-| `Esc` | Leave free flight / close a dossier |
+| `G` | Play the Genesis / Big Bang sequence |
+| `Esc` | Leave free flight, close a dossier, exit an entry or end Genesis |
 | `O` / `Auto` button | Enable cinematic autopilot |
 | `Space` / `Pause` | Freeze the universe (camera remains responsive) |
 | `H` / `Overview` | Wipe back to the origin |
@@ -70,15 +72,16 @@ src/
   camera/
     CameraDirector.ts         live keyframes, intro dolly, focus, free flight, autopilot
   core/
-    Post.ts                   HDR composer, lens, bloom, tone mapping, FXAA, finish
+    Post.ts                   HDR composer, lens, black-hole shadow, bloom, tone mapping, FXAA, finish
     QualityManager.ts         adaptive resolution + detail governor
     InputController.ts        pointer, wheel, touch, WASD and keyboard adapter
   scene/
     World.ts                  scene registry and celestial body metadata
     CentralStar.ts            plasma star, coronas, ejections
     Nebula.ts                 layered cloud banks, dust and instanced bokeh
-    Pillars.ts                nursery columns, glow shells, newborn cluster, flare
-    BlackHole.ts              horizon, layered disc, lensed halo, particles
+    Pillars.ts                eroded dust matte, finger crowns, newborn cluster, flare
+    BlackHole.ts              horizon anchor, layered disc, photon ring, lensed arc, sparks
+    FullscreenEffect.ts       camera-locked shader layer for entry and Genesis
     Starfield.ts              one-draw-call deep field
     Meteors.ts                continuous-streak meteors
     Backdrop.ts               procedural sky shell

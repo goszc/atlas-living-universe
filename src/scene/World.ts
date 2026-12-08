@@ -35,7 +35,7 @@ export class World {
     this.noiseTexture = createNoiseTexture(256);
     this.starfield = new Starfield(this.scene, 14000);
     this.nebula = new Nebula(this.scene, this.noiseTexture, 980);
-    this.pillars = new Pillars(this.scene);
+    this.pillars = new Pillars(this.scene, this.noiseTexture);
 
     this.star = new CentralStar(this.scene);
     this.star.group.position.set(0, 0, 0);
@@ -136,6 +136,9 @@ export class World {
     this.backdrop.update(time);
     this.starfield.update(time);
     this.starfield.setPixelRatio(pixelRatio);
+    const abyssDistance = camera.position.distanceTo(this.blackHole.group.position);
+    this.nebula.group.visible = abyssDistance > 1400;
+    this.pillars.group.visible = abyssDistance > 1400;
     this.nebula.update(time, pointer, pixelRatio);
     this.star.update(time, camera, pixelRatio);
     this.pillars.update(time, camera, pixelRatio);

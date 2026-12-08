@@ -243,11 +243,11 @@ const GLOW_CLOUDS: CloudConfig[] = [
     scale: [1.1, 0.8],
   },
   {
-    position: [1250, 40, -1980],
+    position: [1250, 60, -2260],
     size: [1500, 1150],
     palette: ['#ffb45c', '#ff5f9e', '#5fe0ff'],
     seed: 41.7,
-    opacity: 0.2,
+    opacity: 0.1,
     threshold: 0.36,
     gain: 1.4,
     rotation: 0.42,

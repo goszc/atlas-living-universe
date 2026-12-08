@@ -11,6 +11,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 import { finishFragmentShader, fullscreenVertexShader, lensFragmentShader } from '../shaders/post';
+import { blackHoleShadowFragmentShader } from '../shaders/blackHole';
 
 /**
  * HDR pipeline:
@@ -21,6 +22,7 @@ export class Post {
   private readonly renderer: WebGLRenderer;
   private readonly bloom: UnrealBloomPass;
   private readonly lens: ShaderPass;
+  private readonly blackHoleShadow: ShaderPass;
   private readonly finish: ShaderPass;
   private readonly fxaa: ShaderPass;
   private width = 1;
@@ -31,6 +33,7 @@ export class Post {
   private readonly cameraUp = new Vector3();
   private readonly cameraForward = new Vector3();
   private baseBloom = 1.02;
+  private lensEnabled = true;
 
   constructor(renderer: WebGLRenderer, scene: import('three').Scene, camera: PerspectiveCamera) {
     this.renderer = renderer;
@@ -60,11 +63,26 @@ export class Post {
 
     this.bloom = new UnrealBloomPass(
       new Vector2(this.width, this.height),
-      0.85,
-      0.82,
-      1.02,
+      0.52,
+      0.18,
+      1.1,
     );
     this.composer.addPass(this.bloom);
+
+    this.blackHoleShadow = new ShaderPass({
+      name: 'Atlas.BlackHoleShadow',
+      uniforms: {
+        tDiffuse: { value: null },
+        uCenter: { value: new Vector2(0.5, 0.5) },
+        uRadius: { value: 0.04 },
+        uAspect: { value: this.width / this.height },
+        uActive: { value: 0 },
+        uMask: { value: 1 },
+      },
+      vertexShader: fullscreenVertexShader,
+      fragmentShader: blackHoleShadowFragmentShader,
+    });
+    this.composer.addPass(this.blackHoleShadow);
 
     this.composer.addPass(new OutputPass());
 
@@ -94,15 +112,24 @@ export class Post {
     this.composer.setPixelRatio(pixelRatio);
     this.composer.setSize(width, height);
     this.lens.uniforms.uAspect.value = width / Math.max(height, 1);
+    this.blackHoleShadow.uniforms.uAspect.value = width / Math.max(height, 1);
     this.fxaa.material.uniforms['resolution'].value.set(1 / (width * pixelRatio), 1 / (height * pixelRatio));
     this.finish.uniforms.uResolution.value.set(width * pixelRatio, height * pixelRatio);
     this.bloom.setSize(width * pixelRatio, height * pixelRatio);
   }
 
   setQuality(tier: 'high' | 'balanced' | 'low'): void {
-    this.baseBloom = tier === 'high' ? 0.85 : tier === 'balanced' ? 0.78 : 0.68;
+    this.baseBloom = tier === 'high' ? 0.52 : tier === 'balanced' ? 0.48 : 0.42;
     this.bloom.strength = this.baseBloom;
     this.fxaa.enabled = tier !== 'low';
+  }
+
+  setLensEnabled(value: boolean): void {
+    this.lensEnabled = value;
+    if (!value) {
+      this.lens.uniforms.uActive.value = 0;
+      this.blackHoleShadow.uniforms.uActive.value = 0;
+    }
   }
 
   setSequence(amount: number): void {
@@ -118,6 +145,11 @@ export class Post {
     boost: number,
   ): void {
     camera.updateMatrixWorld();
+    if (!this.lensEnabled) {
+      this.lens.uniforms.uActive.value = 0;
+      this.blackHoleShadow.uniforms.uActive.value = 0;
+      return;
+    }
     this.cameraForward.set(0, 0, -1).applyQuaternion(camera.quaternion);
     const toHole = this.scratch.copy(bhPosition).sub(camera.position);
     const inFront = toHole.dot(this.cameraForward) > 1;
@@ -125,6 +157,7 @@ export class Post {
 
     if (!inFront) {
       this.lens.uniforms.uActive.value = 0;
+      this.blackHoleShadow.uniforms.uActive.value = 0;
       return;
     }
 
@@ -134,6 +167,7 @@ export class Post {
 
     if (projected.z > 1 || centerX < -0.4 || centerX > 1.4 || centerY < -0.4 || centerY > 1.4) {
       this.lens.uniforms.uActive.value = 0;
+      this.blackHoleShadow.uniforms.uActive.value = 0;
       return;
     }
 
@@ -145,9 +179,13 @@ export class Post {
 
     this.lens.uniforms.uActive.value = 1;
     this.lens.uniforms.uCenter.value.set(centerX, centerY);
+    this.blackHoleShadow.uniforms.uActive.value = 1;
+    this.blackHoleShadow.uniforms.uCenter.value.set(centerX, centerY);
+    this.blackHoleShadow.uniforms.uRadius.value = Math.max(0.0008, uvRadius);
+    this.blackHoleShadow.uniforms.uMask.value = uvRadius < 0.55 ? 1 : 0;
     this.lens.uniforms.uAspect.value = this.width / Math.max(this.height, 1);
     this.lens.uniforms.uRadius.value = Math.min(0.28, Math.max(0.0006, uvRadius));
-    this.lens.uniforms.uStrength.value = 1.02 + boost * 1.1;
+    this.lens.uniforms.uStrength.value = uvRadius < 0.18 ? boost * 1.9 : 0;
     this.lens.uniforms.uSpin.value = 0.55 + boost * 0.8;
     this.lens.uniforms.uTime.value = time;
   }

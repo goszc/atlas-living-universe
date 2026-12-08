@@ -98,6 +98,11 @@
             </span>
           </button>
 
+          <button class="intro__genesis" id="intro-genesis" type="button">
+            <span>WITNESS THE BEGINNING</span>
+            <i aria-hidden="true"></i>
+          </button>
+
           <p class="intro__hint" id="intro-hint">PREPARING THE FIELD</p>
         </div>
 
@@ -142,6 +147,15 @@
               <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" />
             </svg>
             <span class="control__tip">AUTO</span>
+          </button>
+
+          <button class="control" data-action="genesis" type="button" aria-label="Play the genesis sequence">
+            <svg class="icon" viewBox="0 0 24 24" fill="none">
+              <path d="M12 3a9 9 0 1 0 8.6 6.3" stroke="currentColor" stroke-width="1.05" stroke-linecap="round" />
+              <path d="M12 6.5a5.5 5.5 0 1 0 5.2 3.7" stroke="currentColor" stroke-width="1.05" stroke-linecap="round" />
+              <circle cx="12" cy="12" r="1.6" fill="currentColor" />
+            </svg>
+            <span class="control__tip">GENESIS / G</span>
           </button>
 
           <button class="control" data-action="free" type="button" aria-label="Toggle free flight" aria-pressed="false">
@@ -247,6 +261,31 @@
           <svg viewBox="0 0 24 24" fill="none"><path d="M4 12h15M13 6l6 6-6 6" stroke="currentColor" stroke-width="1" /></svg>
         </button>
       </aside>
+
+      <section class="entry" id="entry" aria-hidden="true">
+        <div class="entry__stage" id="entry-stage">APPROACHING EVENT HORIZON</div>
+        <div class="entry__final" id="entry-final">
+          <span class="entry__kicker">EVENT HORIZON CROSSED</span>
+          <h2>BEYOND<br />THE HORIZON</h2>
+          <p>Light no longer leaves. Time no longer agrees.</p>
+          <button class="entry__return" id="entry-return" type="button">
+            <span>RETURN TO THE FIELD</span>
+            <svg viewBox="0 0 24 24" fill="none"><path d="M4 12h15M13 6l6 6-6 6" stroke="currentColor" stroke-width="1" /></svg>
+          </button>
+        </div>
+      </section>
+
+      <section class="genesis" id="genesis" aria-hidden="true">
+        <div class="genesis__top">
+          <span>GENESIS</span>
+          <span>13.8 BILLION YEARS</span>
+        </div>
+        <div class="genesis__title">
+          <span>THE BEGINNING</span>
+          <h2>Let there be everything.</h2>
+        </div>
+        <div class="genesis__stage" id="genesis-stage">PLANCK EPOCH</div>
+      </section>
 
       <div class="sequence-note" id="sequence-note" aria-live="polite">
         <span class="sequence-note__line"></span>

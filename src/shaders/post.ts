@@ -47,14 +47,14 @@ void main() {
 
   float horizon = smoothstep(R * 0.92, R * 1.02, r);
   float bend = uStrength * (R * R) / max(r * r, R * R * 0.16) * 0.72;
-  bend = clamp(bend, 0.0, 1.15);
+  bend = clamp(bend, 0.0, 0.62);
   vec2 dir = d / max(r, 1e-5);
   vec2 tangent = vec2(-dir.y, dir.x);
 
   vec2 bendVec = dir * bend + tangent * bend * 0.28 * uSpin;
   bendVec.x /= uAspect;
 
-  vec2 chroma = dir * bend * 0.011;
+  vec2 chroma = dir * bend * 0.003;
   chroma.x /= uAspect;
 
   vec3 color;
@@ -65,15 +65,9 @@ void main() {
   // Pinch to pure black inside the event horizon.
   color *= horizon;
 
-  // A faint photon-ring bloom and the warm forward-scattered rim.
-  float rim = exp(-pow((r - R * 1.1) / (R * 0.11 + 0.0008), 2.0));
-  float rimWide = exp(-pow((r - R * 1.26) / (R * 0.28 + 0.001), 2.0)) * 0.014;
-  float halo = exp(-r * (1.0 / max(R * 2.2, 0.001))) * 0.004;
-
-  vec3 warm = vec3(1.0, 0.62, 0.28);
-  vec3 pale = vec3(1.0, 0.92, 0.78);
-  color += warm * (rim * 0.06 + rimWide + halo) * uStrength;
-  color += pale * rim * 0.02 * uStrength;
+  // A whisper of cold light at the photon sphere; the ring itself is geometry.
+  float rim = exp(-pow((r - R * 1.06) / (R * 0.05 + 0.0008), 2.0));
+  color += vec3(0.82, 0.94, 1.0) * rim * 0.012 * uStrength;
 
   // Very slight particle shimmer around the hole.
   float noise = hash12(uv * 900.0 + uTime * 0.7) - 0.5;

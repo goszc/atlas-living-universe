@@ -6,7 +6,8 @@ export interface InputHandlers {
   onWheel: (delta: number) => void;
   onTap: (clientX: number, clientY: number, ndcX: number, ndcY: number) => void;
   onPointerLeave: () => void;
-  onKey: (action: 'next' | 'prev' | 'pause' | 'autopilot' | 'home' | 'escape' | 'quality') => void;
+  onFreeFlightIntent: () => void;
+  onKey: (action: 'next' | 'prev' | 'pause' | 'autopilot' | 'home' | 'escape' | 'quality' | 'free') => void;
 }
 
 /**
@@ -25,6 +26,7 @@ export class InputController {
   private downTime = 0;
   private pointerOverCanvas = false;
   private disposed = false;
+  private readonly keys = new Set<string>();
 
   constructor(canvas: HTMLCanvasElement, handlers: InputHandlers) {
     this.canvas = canvas;
@@ -39,6 +41,8 @@ export class InputController {
     window.addEventListener('pointercancel', this.handlePointerUp, { passive: true });
     window.addEventListener('wheel', this.handleWheel, { passive: false });
     window.addEventListener('keydown', this.handleKeyDown);
+    window.addEventListener('keyup', this.handleKeyUp);
+    window.addEventListener('blur', this.handleWindowBlur);
     this.canvas.addEventListener('pointerenter', this.handleEnter);
     this.canvas.addEventListener('pointerleave', this.handleLeave);
     document.addEventListener('visibilitychange', this.handleVisibility);
@@ -54,8 +58,25 @@ export class InputController {
   };
 
   private handleVisibility = (): void => {
-    if (document.hidden) this.handlers.onPointerLeave();
+    if (document.hidden) {
+      this.keys.clear();
+      this.handlers.onPointerLeave();
+    }
   };
+
+  private handleWindowBlur = (): void => {
+    this.keys.clear();
+  };
+
+  getMovementAxes(): { forward: number; right: number; up: number; boost: boolean } {
+    const has = (code: string) => this.keys.has(code);
+    return {
+      forward: (has('KeyW') ? 1 : 0) - (has('KeyS') ? 1 : 0),
+      right: (has('KeyD') ? 1 : 0) - (has('KeyA') ? 1 : 0),
+      up: (has('KeyE') ? 1 : 0) - (has('KeyQ') ? 1 : 0),
+      boost: has('ShiftLeft') || has('ShiftRight'),
+    };
+  }
 
   private handlePointerDown = (event: PointerEvent): void => {
     if (event.button !== 0) return;
@@ -136,6 +157,14 @@ export class InputController {
     const target = event.target as HTMLElement | null;
     if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
 
+    const movementCodes = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'ShiftLeft', 'ShiftRight']);
+    if (movementCodes.has(event.code)) {
+      this.keys.add(event.code);
+      if (!event.repeat && event.code !== 'ShiftLeft' && event.code !== 'ShiftRight') {
+        this.handlers.onFreeFlightIntent();
+      }
+    }
+
     switch (event.code) {
       case 'ArrowDown':
       case 'ArrowRight':
@@ -153,15 +182,18 @@ export class InputController {
         this.handlers.onKey('pause');
         event.preventDefault();
         break;
-      case 'KeyA':
+      case 'KeyO':
         this.handlers.onKey('autopilot');
         break;
       case 'KeyH':
       case 'Home':
         this.handlers.onKey('home');
         break;
-      case 'KeyQ':
+      case 'KeyV':
         this.handlers.onKey('quality');
+        break;
+      case 'KeyF':
+        this.handlers.onKey('free');
         break;
       case 'Escape':
         this.handlers.onKey('escape');
@@ -169,6 +201,10 @@ export class InputController {
       default:
         break;
     }
+  };
+
+  private handleKeyUp = (event: KeyboardEvent): void => {
+    this.keys.delete(event.code);
   };
 
   dispose(): void {
@@ -180,6 +216,8 @@ export class InputController {
     window.removeEventListener('pointercancel', this.handlePointerUp);
     window.removeEventListener('wheel', this.handleWheel);
     window.removeEventListener('keydown', this.handleKeyDown);
+    window.removeEventListener('keyup', this.handleKeyUp);
+    window.removeEventListener('blur', this.handleWindowBlur);
     this.canvas.removeEventListener('pointerenter', this.handleEnter);
     this.canvas.removeEventListener('pointerleave', this.handleLeave);
     document.removeEventListener('visibilitychange', this.handleVisibility);

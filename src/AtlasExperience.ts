@@ -52,6 +52,8 @@ export class AtlasExperience {
   private dragging = false;
   private lastSection = -1;
   private lastAutopilot = false;
+  private lastFree = false;
+  private lastFlightSpeed = 0;
   private currentQuality: QualityState;
   private pendingSection = 0;
   private autostart = false;
@@ -154,6 +156,7 @@ export class AtlasExperience {
       onWheel: (delta) => this.handleWheel(delta),
       onTap: (clientX, clientY) => this.handleTap(clientX, clientY),
       onPointerLeave: () => this.handlePointerLeave(),
+      onFreeFlightIntent: () => this.requestFreeFlight(),
       onKey: (action) => this.handleKey(action),
     });
 
@@ -247,7 +250,7 @@ export class AtlasExperience {
 
   private handleDrag(dx: number, dy: number): void {
     if (!this.entered || !this.dragging) return;
-    if (this.coarsePointer && !this.director.isFocused) {
+    if (this.coarsePointer && !this.director.isFocused && !this.director.isFree) {
       // Touch: vertical swipes traverse the journey, horizontal nudges orbit.
       this.director.scroll(-dy * 3.6);
       this.director.orbit(dx * 0.35, 0);
@@ -277,7 +280,7 @@ export class AtlasExperience {
     if (body) this.selectBody(body);
   }
 
-  private handleKey(action: 'next' | 'prev' | 'pause' | 'autopilot' | 'home' | 'escape' | 'quality'): void {
+  private handleKey(action: 'next' | 'prev' | 'pause' | 'autopilot' | 'home' | 'escape' | 'quality' | 'free'): void {
     if (!this.entered) return;
     switch (action) {
       case 'next':
@@ -298,15 +301,19 @@ export class AtlasExperience {
       case 'quality':
         this.cycleQuality();
         break;
+      case 'free':
+        this.toggleFreeFlight();
+        break;
       case 'escape':
-        if (this.ui.isDossierOpen()) this.closeDossier();
+        if (this.director.isFree) this.leaveFreeFlight();
+        else if (this.ui.isDossierOpen()) this.closeDossier();
         break;
       default:
         break;
     }
   }
 
-  private handleAction(action: 'audio' | 'autopilot' | 'pause' | 'home' | 'quality'): void {
+  private handleAction(action: 'audio' | 'autopilot' | 'pause' | 'home' | 'quality' | 'free'): void {
     switch (action) {
       case 'audio':
         void this.toggleAudio();
@@ -323,9 +330,41 @@ export class AtlasExperience {
       case 'quality':
         this.cycleQuality();
         break;
+      case 'free':
+        this.toggleFreeFlight();
+        break;
       default:
         break;
     }
+  }
+
+  private requestFreeFlight(): void {
+    if (!this.entered || this.director.isFree) return;
+    this.stopSequence();
+    this.ui.closeDossier();
+    this.director.enterFreeFlight();
+    this.ui.setFreeFlight(true);
+    this.lastFree = true;
+    this.lastAutopilot = false;
+    this.ui.setAutopilot(false);
+    this.ui.markInteracted();
+    this.hovered = null;
+    this.ui.hideLabel();
+    this.ui.showToast('FREE FLIGHT / WASD MOVE / DRAG TO LOOK', 3000);
+  }
+
+  private leaveFreeFlight(announce = true): void {
+    if (!this.director.isFree) return;
+    this.director.exitFreeFlight();
+    this.ui.setFreeFlight(false);
+    this.lastFree = false;
+    if (announce) this.ui.showToast('RETURNING TO THE JOURNEY', 1800);
+  }
+
+  private toggleFreeFlight(): void {
+    if (!this.entered) return;
+    if (this.director.isFree) this.leaveFreeFlight();
+    else this.requestFreeFlight();
   }
 
   private async toggleAudio(): Promise<void> {
@@ -343,6 +382,7 @@ export class AtlasExperience {
 
   private toggleAutopilot(): void {
     if (!this.entered) return;
+    this.leaveFreeFlight(false);
     this.stopSequence();
     this.ui.closeDossier();
     const on = this.director.toggleAutopilot();
@@ -373,6 +413,7 @@ export class AtlasExperience {
 
   private goToSection(index: number): void {
     if (!this.entered) return;
+    this.leaveFreeFlight(false);
     this.stopSequence();
     this.ui.closeDossier();
     this.director.goToSection(index);
@@ -386,6 +427,7 @@ export class AtlasExperience {
 
   private selectBody(body: CelestialBody): void {
     if (!this.entered || this.sequence.active) return;
+    this.leaveFreeFlight(false);
     this.stopSequence();
     this.director.focus(body);
     this.ui.hideLabel();
@@ -479,6 +521,7 @@ export class AtlasExperience {
 
   private home(): void {
     if (!this.entered) return;
+    this.leaveFreeFlight(false);
     this.stopSequence();
     this.ui.closeDossier();
     this.ui.hideLabel();
@@ -526,6 +569,7 @@ export class AtlasExperience {
       this.updateSequence(0);
     }
 
+    if (this.director.isFree) this.director.setFreeAxes(this.input.getMovementAxes());
     this.world.meteors.setEnabled(!this.director.isFocused);
     const worldDt = this.paused ? 0 : dt * (1 - this.sequence.env * 0.55);
     this.world.update(this.universeTime, worldDt, this.camera, this.renderer.getPixelRatio(), this.pointer);
@@ -558,6 +602,17 @@ export class AtlasExperience {
     if (this.entered && this.director.autopilot !== this.lastAutopilot) {
       this.lastAutopilot = this.director.autopilot;
       this.ui.setAutopilot(this.director.autopilot);
+    }
+    if (this.entered && this.director.isFree !== this.lastFree) {
+      this.lastFree = this.director.isFree;
+      this.ui.setFreeFlight(this.lastFree);
+    }
+    if (this.director.isFree) {
+      const speed = Math.round(this.director.freeFlightSpeed);
+      if (speed !== this.lastFlightSpeed) {
+        this.lastFlightSpeed = speed;
+        this.ui.setFlightSpeed(speed);
+      }
     }
   }
 
@@ -653,6 +708,10 @@ export class AtlasExperience {
         if (body) this.selectBody(body);
       },
       close: () => this.closeDossier(),
+      free: (value = true) => {
+        if (value) this.requestFreeFlight();
+        else this.leaveFreeFlight(false);
+      },
       screenPosition: (id: BodyId) => {
         const body = this.world.bodies.find((b) => b.meta.id === id);
         if (!body) return null;
@@ -683,6 +742,8 @@ export class AtlasExperience {
         section: this.director.journeyTarget,
         focus: this.director.isFocused ? (this.director.focusedBody?.meta.id ?? null) : null,
         paused: this.paused,
+        free: this.director.isFree,
+        freeSpeed: this.director.freeFlightSpeed,
         sequence: this.sequence.active,
         quality: this.currentQuality,
         time: this.universeTime,

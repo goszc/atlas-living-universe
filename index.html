@@ -144,6 +144,14 @@
             <span class="control__tip">AUTO</span>
           </button>
 
+          <button class="control" data-action="free" type="button" aria-label="Toggle free flight" aria-pressed="false">
+            <svg class="icon" viewBox="0 0 24 24" fill="none">
+              <path d="M3.8 11.6 20.2 4.2l-6.1 16.1-2.4-6.7-7.9-2Z" stroke="currentColor" stroke-width="1.05" stroke-linejoin="round" />
+              <path d="m11.7 13.6 4.2-4.2" stroke="currentColor" stroke-width="1.05" stroke-linecap="round" />
+            </svg>
+            <span class="control__tip">FLY / F</span>
+          </button>
+
           <button class="control" data-action="pause" type="button" aria-label="Pause universe" aria-pressed="false">
             <svg class="icon icon--pause" viewBox="0 0 24 24" fill="none">
               <path class="pause-bars" d="M9 6v12M15 6v12" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
@@ -175,6 +183,28 @@
         <div class="caption__index"><span id="caption-number">01</span><i></i><span id="caption-total">07</span></div>
         <h2 class="caption__title" id="caption-title">ORIGIN</h2>
         <p class="caption__sub" id="caption-sub">AT THE EDGE OF THE KNOWN</p>
+      </section>
+
+      <div class="reticle" id="reticle" aria-hidden="true"><span></span><i></i></div>
+
+      <section class="flight" id="flight" aria-hidden="true">
+        <div class="flight__top">
+          <span class="flight__state"><i></i>FREE FLIGHT</span>
+          <span class="flight__speed">SPEED <b id="flight-speed">120</b></span>
+        </div>
+        <div class="flight__bottom">
+          <div class="flight__keys">
+            <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> MOVE</span>
+            <span><kbd>DRAG</kbd> LOOK</span>
+            <span><kbd>Q</kbd><kbd>E</kbd> ALTITUDE</span>
+            <span><kbd>SHIFT</kbd> BOOST</span>
+            <span><kbd>WHEEL</kbd> SPEED</span>
+          </div>
+          <button class="flight__exit" id="flight-exit" type="button">
+            <span>RETURN TO JOURNEY</span>
+            <svg viewBox="0 0 24 24" fill="none"><path d="M4 12h15M13 6l6 6-6 6" stroke="currentColor" stroke-width="1" /></svg>
+          </button>
+        </div>
       </section>
 
       <div class="scroll-cue" id="scroll-cue">

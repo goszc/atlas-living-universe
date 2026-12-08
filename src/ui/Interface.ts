@@ -5,7 +5,7 @@ import { clamp } from '../utils/math';
 export interface InterfaceHandlers {
   onEnter: () => void;
   onSection: (index: number) => void;
-  onAction: (action: 'audio' | 'autopilot' | 'pause' | 'home' | 'quality') => void;
+  onAction: (action: 'audio' | 'autopilot' | 'pause' | 'home' | 'quality' | 'free') => void;
   onDossierClose: () => void;
 }
 
@@ -35,6 +35,9 @@ export class Interface {
   private readonly captionNumber = byId('caption-number');
   private readonly captionTitle = byId('caption-title');
   private readonly captionSub = byId('caption-sub');
+  private readonly captionTotal = byId('caption-total');
+  private readonly flight = byId('flight');
+  private readonly flightSpeedValue = byId('flight-speed');
   private readonly rail = byId('rail');
   private readonly scrollCue = byId('scroll-cue');
   private readonly topbarCoord = byId('topbar-coord');
@@ -61,6 +64,7 @@ export class Interface {
   private readonly audioButton = document.querySelector<HTMLButtonElement>('[data-action="audio"]');
   private readonly pauseButton = document.querySelector<HTMLButtonElement>('[data-action="pause"]');
   private readonly autopilotButton = document.querySelector<HTMLButtonElement>('[data-action="autopilot"]');
+  private readonly freeButton = document.querySelector<HTMLButtonElement>('[data-action="free"]');
   private readonly railButtons: HTMLButtonElement[] = [];
   private sectionIndex = -1;
   private entered = false;
@@ -73,9 +77,11 @@ export class Interface {
   private hintTimer = 0;
   private dossierOpen = false;
   private sequenceOn = false;
+  private free = false;
 
   constructor(handlers: InterfaceHandlers) {
     this.handlers = handlers;
+    this.captionTotal.textContent = pad(SECTIONS.length);
     this.buildRail();
     this.bind();
     this.setSection(0, true);
@@ -117,6 +123,7 @@ export class Interface {
           | 'pause'
           | 'home'
           | 'quality'
+          | 'free'
           | undefined;
         if (action) this.handlers.onAction(action);
       });
@@ -125,6 +132,7 @@ export class Interface {
     byId('home-brand').addEventListener('click', () => this.handlers.onAction('home'));
     this.dossierClose.addEventListener('click', () => this.handlers.onDossierClose());
     this.dossierAction.addEventListener('click', () => this.handlers.onDossierClose());
+    byId('flight-exit').addEventListener('click', () => this.handlers.onAction('free'));
   }
 
   setLoading(progress: number, status: string): void {
@@ -158,7 +166,7 @@ export class Interface {
     this.setSection(0, true);
 
     this.hintTimer = window.setTimeout(() => {
-      this.showToast('HOVER TO IDENTIFY · SELECT TO APPROACH', 4400);
+      this.showToast('HOVER TO IDENTIFY / WASD TO FLY', 4400);
     }, 7200);
   }
 
@@ -233,7 +241,7 @@ export class Interface {
     this.dataSignature.textContent = meta.signature;
     this.dataSignature.title = meta.designation;
     this.dossierOpen = true;
-    this.topbarCoord.textContent = `OBSERVATION ? ${meta.name}`;
+    if (!this.free) this.topbarCoord.textContent = `OBSERVATION ? ${meta.name}`;
     document.body.classList.add('has-dossier');
     this.dossier.setAttribute('aria-hidden', 'false');
     this.hideLabel();
@@ -241,7 +249,7 @@ export class Interface {
 
   closeDossier(): void {
     this.dossierOpen = false;
-    this.topbarCoord.textContent = `DEEP FIELD ? SECTOR ${pad((this.sectionIndex >= 0 ? this.sectionIndex : 0) + 1)}`;
+    if (!this.free) this.topbarCoord.textContent = `DEEP FIELD ? SECTOR ${pad((this.sectionIndex >= 0 ? this.sectionIndex : 0) + 1)}`;
     document.body.classList.remove('has-dossier');
     this.dossier.setAttribute('aria-hidden', 'true');
   }
@@ -263,6 +271,26 @@ export class Interface {
 
   setAutopilot(on: boolean): void {
     this.autopilotButton?.setAttribute('aria-pressed', String(on));
+  }
+
+  setFreeFlight(on: boolean): void {
+    this.free = on;
+    document.body.classList.toggle('is-free', on);
+    this.freeButton?.setAttribute('aria-pressed', String(on));
+    this.freeButton?.setAttribute('aria-label', on ? 'Leave free flight' : 'Toggle free flight');
+    this.flight.setAttribute('aria-hidden', String(!on));
+    if (on) {
+      this.topbarCoord.textContent = 'FREE FLIGHT / WASD';
+      this.hideLabel();
+      window.clearTimeout(this.toastTimer);
+      this.toastEl.classList.remove('is-visible');
+    } else {
+      this.topbarCoord.textContent = `DEEP FIELD ? SECTOR ${pad((this.sectionIndex >= 0 ? this.sectionIndex : 0) + 1)}`;
+    }
+  }
+
+  setFlightSpeed(speed: number): void {
+    this.flightSpeedValue.textContent = String(Math.round(speed));
   }
 
   setQuality(state: QualityState): void {

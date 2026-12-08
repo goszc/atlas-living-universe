@@ -1,5 +1,6 @@
 import {
   CatmullRomCurve3,
+  Euler,
   Matrix4,
   PerspectiveCamera,
   Quaternion,
@@ -7,12 +8,13 @@ import {
   Vector3,
 } from 'three';
 import type { CelestialBody } from '../types';
+import { PILLARS_SECTION_POSITION, PILLARS_SECTION_TARGET } from '../data/regions';
 import { clamp, damp, lerp, smoothstep, smootherstep } from '../utils/math';
 
-const SECTION_COUNT = 7;
+const SECTION_COUNT = 8;
 const WORLD_UP = new Vector3(0, 1, 0);
 
-const FOVS = [48, 54, 52, 48, 44, 46, 52];
+const FOVS = [48, 54, 52, 52, 48, 44, 46, 52];
 const FOCUS_FOV: Record<string, number> = {
   star: 54,
   nyx: 40,
@@ -56,6 +58,21 @@ export class CameraDirector {
   private pointerSmooth = new Vector2();
   private dragging = false;
   private sequence = 0;
+
+  private freeActive = false;
+  private freeBlend = 0;
+  private freeSpeed = 120;
+  private freeYaw = 0;
+  private freePitch = 0;
+  private freeAxes = { forward: 0, right: 0, up: 0, boost: false };
+  private readonly freePosition = new Vector3();
+  private readonly freeQuaternion = new Quaternion();
+  private readonly freeEuler = new Euler(0, 0, 0, 'YXZ');
+  private readonly freeVelocity = new Vector3();
+  private readonly freeForward = new Vector3();
+  private readonly freeRight = new Vector3();
+  private readonly freeUp = new Vector3();
+  private readonly freeDesired = new Vector3();
 
   private entered = false;
   private introProgress = 0;
@@ -109,6 +126,14 @@ export class CameraDirector {
     return this.focusActive;
   }
 
+  get isFree(): boolean {
+    return this.freeActive;
+  }
+
+  get freeFlightSpeed(): number {
+    return this.freeSpeed;
+  }
+
   get focusedBody(): CelestialBody | null {
     return this.focusBodyInternal;
   }
@@ -160,6 +185,11 @@ export class CameraDirector {
 
   orbit(dx: number, dy: number): void {
     if (!this.entered) return;
+    if (this.freeActive) {
+      this.freeYaw -= dx * 0.003;
+      this.freePitch = clamp(this.freePitch - dy * 0.0026, -1.45, 1.45);
+      return;
+    }
     this.autopilot = false;
     if (this.focusActive) {
       this.focusYawTarget = clamp(this.focusYawTarget - dx * 0.0042, -2.2, 2.2);
@@ -172,6 +202,10 @@ export class CameraDirector {
 
   scroll(delta: number): void {
     if (!this.entered) return;
+    if (this.freeActive) {
+      this.freeSpeed = clamp(this.freeSpeed * (1 - delta * 0.0008), 35, 620);
+      return;
+    }
     this.autopilot = false;
     if (this.focusActive) {
       this.focusZoomTarget = clamp(this.focusZoomTarget + delta * 0.0007, 0.68, 1.75);
@@ -182,13 +216,47 @@ export class CameraDirector {
 
   goToSection(index: number): void {
     if (!this.entered) return;
+    this.freeActive = false;
     this.unfocus();
     this.journeyTarget = clamp(index, 0, SECTION_COUNT - 1);
     this.autopilot = false;
   }
 
+  enterFreeFlight(): void {
+    if (!this.entered || this.freeActive) return;
+    this.freeActive = true;
+    this.autopilot = false;
+    this.focusActive = false;
+    this.focusBodyInternal = null;
+    this.focusMix = 0;
+    this.sequence = 0;
+    this.exploreYawTarget = 0;
+    this.explorePitchTarget = 0;
+    this.introProgress = 1;
+    this.freeBlend = 1;
+    this.freePosition.copy(this.camera.position);
+    this.freeEuler.setFromQuaternion(this.camera.quaternion, 'YXZ');
+    this.freeYaw = this.freeEuler.y;
+    this.freePitch = this.freeEuler.x;
+    this.freeQuaternion.copy(this.camera.quaternion);
+    this.freeVelocity.set(0, 0, 0);
+    this.freeAxes = { forward: 0, right: 0, up: 0, boost: false };
+  }
+
+  exitFreeFlight(): void {
+    this.freeActive = false;
+  }
+
+  setFreeAxes(axes: { forward: number; right: number; up: number; boost: boolean }): void {
+    this.freeAxes.forward = axes.forward;
+    this.freeAxes.right = axes.right;
+    this.freeAxes.up = axes.up;
+    this.freeAxes.boost = axes.boost;
+  }
+
   focus(body: CelestialBody): void {
     if (!this.entered) return;
+    this.freeActive = false;
     this.autopilot = false;
 
     const bodyPos = body.getPosition(this.scratchA);
@@ -234,6 +302,7 @@ export class CameraDirector {
 
   setAutopilot(on: boolean): void {
     if (!this.entered) return;
+    this.freeActive = false;
     this.autopilot = on;
     if (on) {
       this.unfocus();
@@ -250,6 +319,7 @@ export class CameraDirector {
   }
 
   home(): void {
+    this.freeActive = false;
     this.clearFocus();
     this.autopilot = false;
     this.journey = 0;
@@ -289,7 +359,9 @@ export class CameraDirector {
       return;
     }
 
-    if (this.autopilot && !this.focusActive) {
+    if (this.freeActive) this.updateFreeFlight(safeDt);
+
+    if (this.autopilot && !this.focusActive && !this.freeActive) {
       this.journeyTarget = clamp(this.journeyTarget + safeDt * 0.055, 0, SECTION_COUNT - 1);
       if (this.journeyTarget >= SECTION_COUNT - 1) {
         this.autopilot = false;
@@ -341,7 +413,45 @@ export class CameraDirector {
       targetFov = lerp(this.introFromFov, targetFov, introEase);
     }
 
+    if (this.freeActive) {
+      this.freeBlend = damp(this.freeBlend, 1, 10, safeDt);
+    } else if (this.freeBlend > 0.0005) {
+      this.freeBlend = damp(this.freeBlend, 0, 2.1, safeDt);
+    } else {
+      this.freeBlend = 0;
+    }
+
+    if (this.freeBlend > 0.0005) {
+      this.finalPosition.lerp(this.freePosition, this.freeBlend);
+      this.finalQuat.slerp(this.freeQuaternion, this.freeBlend);
+      targetFov = lerp(targetFov, 55, this.freeBlend);
+    }
+
     this.applyCamera(this.finalPosition, this.finalTarget, targetFov, safeDt, this.finalQuat);
+  }
+
+  private updateFreeFlight(dt: number): void {
+    const cp = Math.cos(this.freePitch);
+    this.freeForward.set(-Math.sin(this.freeYaw) * cp, Math.sin(this.freePitch), -Math.cos(this.freeYaw) * cp);
+    this.freeRight.set(Math.cos(this.freeYaw), 0, -Math.sin(this.freeYaw));
+    this.freeUp.crossVectors(this.freeRight, this.freeForward).normalize();
+
+    this.freeDesired.set(0, 0, 0);
+    this.freeDesired.addScaledVector(this.freeForward, this.freeAxes.forward);
+    this.freeDesired.addScaledVector(this.freeRight, this.freeAxes.right);
+    this.freeDesired.addScaledVector(this.freeUp, this.freeAxes.up);
+    if (this.freeDesired.lengthSq() > 1) this.freeDesired.normalize();
+    this.freeDesired.multiplyScalar(this.freeSpeed * (this.freeAxes.boost ? 4.5 : 1));
+
+    this.freeVelocity.lerp(this.freeDesired, 1 - Math.exp(-5.5 * dt));
+    this.freePosition.addScaledVector(this.freeVelocity, dt);
+
+    const radius = this.freePosition.length();
+    if (radius > 9000) this.freePosition.multiplyScalar(9000 / radius);
+    if (radius < 55) this.freePosition.multiplyScalar(55 / Math.max(radius, 0.0001));
+
+    this.freeEuler.set(this.freePitch, this.freeYaw, 0, 'YXZ');
+    this.freeQuaternion.setFromEuler(this.freeEuler);
   }
 
   private updateIntroIdle(time: number): void {
@@ -376,14 +486,18 @@ export class CameraDirector {
     this.basePositions[2].set(-160, 250, -620);
     this.baseTargets[2].set(-600, 195, -1900);
 
-    // 3 — The worlds (live centre of the three planets)
-    const center = this.baseTargets[3]
+    // 3 ? The Pillars
+    this.basePositions[3].set(PILLARS_SECTION_POSITION.x, PILLARS_SECTION_POSITION.y, PILLARS_SECTION_POSITION.z);
+    this.baseTargets[3].set(PILLARS_SECTION_TARGET.x, PILLARS_SECTION_TARGET.y, PILLARS_SECTION_TARGET.z);
+
+    // 4 ? The worlds (live centre of the three planets)
+    const center = this.baseTargets[4]
       .copy(nyx)
       .add(thalassa)
       .add(aurelia)
       .multiplyScalar(1 / 3);
-    this.baseTargets[3].add(this.offsetScratch.set(0, 8, 0));
-    this.basePositions[3].copy(center).add(this.offsetScratch.set(385, 205, 600));
+    this.baseTargets[4].add(this.offsetScratch.set(0, 8, 0));
+    this.basePositions[4].copy(center).add(this.offsetScratch.set(385, 205, 600));
 
     // 4 — Aurelia's rings, composed relative to the star and its equator
     const toStar = this.scratchA.copy(star).sub(aurelia).normalize();
@@ -395,17 +509,17 @@ export class CameraDirector {
       Math.cos(ringPhi),
       Math.sin(ringPhi) * Math.sin(ringAz),
     );
-    this.baseTargets[4].copy(aurelia);
-    this.basePositions[4].copy(aurelia).addScaledVector(ringDir, 305);
+    this.baseTargets[5].copy(aurelia);
+    this.basePositions[5].copy(aurelia).addScaledVector(ringDir, 305);
 
     // 5 — The abyss
     const vesper = this.getPosition('vesper', this.scratchA);
-    this.baseTargets[5].copy(vesper).add(new Vector3(0, 4, 0));
-    this.basePositions[5].copy(vesper).add(new Vector3(210, 112, 332));
+    this.baseTargets[6].copy(vesper).add(new Vector3(0, 4, 0));
+    this.basePositions[6].copy(vesper).add(new Vector3(210, 112, 332));
 
     // 6 — Epilogue
-    this.basePositions[6].set(20, 820, 1760);
-    this.baseTargets[6].set(-100, 30, -250);
+    this.basePositions[7].set(20, 820, 1760);
+    this.baseTargets[7].set(-100, 30, -250);
 
   }
 

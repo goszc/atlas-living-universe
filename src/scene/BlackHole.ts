@@ -22,6 +22,10 @@ import {
   bhParticleFragmentShader,
   bhParticleVertexShader,
   haloFragmentShader,
+  jetParticleFragmentShader,
+  jetParticleVertexShader,
+  lensedArcFragmentShader,
+  lensedArcVertexShader,
   haloVertexShader,
 } from '../shaders/blackHole';
 import { mulberry32, randomRange } from '../utils/math';
@@ -44,6 +48,11 @@ export class BlackHole {
   private readonly particleMaterial: ShaderMaterial;
   private readonly particles: Points;
   private readonly diskGroup = new Group();
+  private readonly lensedArcMaterial: ShaderMaterial;
+  private readonly lensedArc: Mesh;
+  private readonly jetParticleMaterial: ShaderMaterial;
+  private readonly jetParticles: Points;
+  private readonly jetParticleCount = 1400;
   private readonly rng = mulberry32(0xbee0);
   private readonly fullParticleCount: number;
 
@@ -112,10 +121,10 @@ export class BlackHole {
       name: 'Atlas.PhotonRing',
       uniforms: {
         uTime: { value: 0 },
-        uOpacity: { value: 0.92 },
-        uWhite: { value: new Color('#fff8e8') },
-        uAmber: { value: new Color('#ffd08d') },
-        uOuter: { value: new Color('#ff7a3b') },
+        uOpacity: { value: 1.0 },
+        uWhite: { value: new Color('#e9fcff') },
+        uAmber: { value: new Color('#ffcb86') },
+        uOuter: { value: new Color('#ff6438') },
       },
       vertexShader: haloVertexShader,
       fragmentShader: haloFragmentShader,
@@ -129,6 +138,65 @@ export class BlackHole {
     this.halo.frustumCulled = false;
     this.halo.renderOrder = 6;
     this.group.add(this.halo);
+
+    this.lensedArcMaterial = new ShaderMaterial({
+      name: 'Atlas.LensedDisc',
+      uniforms: {
+        uNoise: { value: noise },
+        uTime: { value: 0 },
+        uOpacity: { value: 0.5 },
+        uWhite: { value: new Color('#fff0cf') },
+        uAmber: { value: new Color('#ffb15e') },
+        uOuter: { value: new Color('#ff5a35') },
+      },
+      vertexShader: lensedArcVertexShader,
+      fragmentShader: lensedArcFragmentShader,
+      transparent: true,
+      depthWrite: false,
+      depthTest: true,
+      blending: AdditiveBlending,
+      side: DoubleSide,
+    });
+    this.lensedArc = new Mesh(new PlaneGeometry(220, 220), this.lensedArcMaterial);
+    this.lensedArc.frustumCulled = false;
+    this.lensedArc.renderOrder = 7;
+    this.group.add(this.lensedArc);
+
+    const jetPositions = new Float32Array(this.jetParticleCount * 3);
+    const jetSides = new Float32Array(this.jetParticleCount);
+    const jetSeeds = new Float32Array(this.jetParticleCount);
+    const jetSpeeds = new Float32Array(this.jetParticleCount);
+    const jetSizes = new Float32Array(this.jetParticleCount);
+    for (let i = 0; i < this.jetParticleCount; i++) {
+      jetSides[i] = this.rng() > 0.5 ? 1 : -1;
+      jetSeeds[i] = this.rng();
+      jetSpeeds[i] = this.rng();
+      jetSizes[i] = randomRange(this.rng, 1.0, 3.4);
+    }
+    const jetParticleGeometry = new BufferGeometry();
+    jetParticleGeometry.setAttribute('position', new BufferAttribute(jetPositions, 3));
+    jetParticleGeometry.setAttribute('aSide', new BufferAttribute(jetSides, 1));
+    jetParticleGeometry.setAttribute('aSeed', new BufferAttribute(jetSeeds, 1));
+    jetParticleGeometry.setAttribute('aSpeed', new BufferAttribute(jetSpeeds, 1));
+    jetParticleGeometry.setAttribute('aSize', new BufferAttribute(jetSizes, 1));
+
+    this.jetParticleMaterial = new ShaderMaterial({
+      name: 'Atlas.JetParticles',
+      uniforms: {
+        uTime: { value: 0 },
+        uPixelRatio: { value: 1 },
+      },
+      vertexShader: jetParticleVertexShader,
+      fragmentShader: jetParticleFragmentShader,
+      transparent: true,
+      depthWrite: false,
+      depthTest: true,
+      blending: AdditiveBlending,
+    });
+    this.jetParticles = new Points(jetParticleGeometry, this.jetParticleMaterial);
+    this.jetParticles.frustumCulled = false;
+    this.jetParticles.renderOrder = 7;
+    this.diskGroup.add(this.jetParticles);
 
     this.fullParticleCount = 2200;
     const count = this.fullParticleCount;
@@ -188,12 +256,17 @@ export class BlackHole {
     this.particleMaterial.uniforms.uPixelRatio.value = pixelRatio;
     this.haloMaterial.uniforms.uTime.value = time;
     this.halo.quaternion.copy(camera.quaternion);
+    this.lensedArcMaterial.uniforms.uTime.value = time;
+    this.lensedArc.quaternion.copy(camera.quaternion);
+    this.jetParticleMaterial.uniforms.uTime.value = time;
+    this.jetParticleMaterial.uniforms.uPixelRatio.value = pixelRatio;
     this.diskGroup.rotation.y = time * 0.003;
   }
 
   setPulse(amount: number): void {
     const intensity = 1 + amount * 0.65;
-    this.haloMaterial.uniforms.uOpacity.value = 0.92 * intensity;
+    this.haloMaterial.uniforms.uOpacity.value = intensity;
+    this.lensedArcMaterial.uniforms.uOpacity.value = 0.5 * intensity;
     for (let i = 0; i < this.diskMaterials.length; i++) {
       this.diskMaterials[i].uniforms.uOpacity.value = this.diskBaseOpacities[i] * intensity;
     }
@@ -202,6 +275,7 @@ export class BlackHole {
   setQuality(quality: 'high' | 'balanced' | 'low'): void {
     const count = quality === 'low' ? 650 : quality === 'balanced' ? 1400 : this.fullParticleCount;
     this.particles.geometry.setDrawRange(0, count);
+    this.jetParticles.geometry.setDrawRange(0, quality === 'low' ? 360 : quality === 'balanced' ? 650 : this.jetParticleCount);
     this.halo.visible = true;
     this.diskMeshes.forEach((mesh, index) => {
       mesh.visible = quality === 'high' || (quality === 'balanced' && index >= 1 && index <= 3) || (quality === 'low' && index === 2);

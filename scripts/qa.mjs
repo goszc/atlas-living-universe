@@ -64,10 +64,11 @@ try {
   const views = [
     [1, 'star'],
     [2, 'nebula'],
-    [3, 'worlds'],
-    [4, 'aurelia-journey'],
-    [5, 'abyss'],
-    [6, 'epilogue'],
+    [3, 'pillars'],
+    [4, 'worlds'],
+    [5, 'aurelia-journey'],
+    [6, 'abyss'],
+    [7, 'epilogue'],
   ];
 
   for (const [section, name] of views) {
@@ -94,7 +95,7 @@ try {
   await page.evaluate(() => window.__atlas.close());
   await page.waitForTimeout(900);
 
-  await page.evaluate(() => window.__atlas.warp(5));
+  await page.evaluate(() => window.__atlas.warp(6));
   await page.waitForTimeout(1200);
   await page.evaluate(() => window.__atlas.focus('vesper'));
   await page.waitForTimeout(4200);

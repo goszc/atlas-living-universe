@@ -86,6 +86,11 @@ export const SECTIONS: SectionMeta[] = [
     caption: 'Cold dust, remembering light.',
   },
   {
+    title: 'THE PILLARS',
+    subtitle: 'A NURSERY OF NEW LIGHT',
+    caption: 'Dust, learning how to become a star.',
+  },
+  {
     title: 'THE WORLDS',
     subtitle: 'THREE WITNESSES IN SILENT ORBIT',
     caption: 'Small fires at a respectful distance.',

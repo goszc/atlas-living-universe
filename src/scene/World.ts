@@ -7,6 +7,7 @@ import { BlackHole } from './BlackHole';
 import { CentralStar } from './CentralStar';
 import { Meteors } from './Meteors';
 import { Nebula } from './Nebula';
+import { Pillars } from './Pillars';
 import { Starfield } from './Starfield';
 import { GasGiant } from './planets/GasGiant';
 import { OceanWorld } from './planets/OceanWorld';
@@ -18,6 +19,7 @@ export class World {
   readonly star: CentralStar;
   readonly blackHole: BlackHole;
   readonly nebula: Nebula;
+  readonly pillars: Pillars;
   readonly starfield: Starfield;
   readonly meteors: Meteors;
   readonly backdrop: Backdrop;
@@ -33,6 +35,7 @@ export class World {
     this.noiseTexture = createNoiseTexture(256);
     this.starfield = new Starfield(this.scene, 14000);
     this.nebula = new Nebula(this.scene, this.noiseTexture, 980);
+    this.pillars = new Pillars(this.scene);
 
     this.star = new CentralStar(this.scene);
     this.star.group.position.set(0, 0, 0);
@@ -135,6 +138,7 @@ export class World {
     this.starfield.setPixelRatio(pixelRatio);
     this.nebula.update(time, pointer, pixelRatio);
     this.star.update(time, camera, pixelRatio);
+    this.pillars.update(time, camera, pixelRatio);
 
     for (const planet of this.planets) {
       planet.update(time, camera);
@@ -161,6 +165,7 @@ export class World {
     this.backdrop.dispose();
     this.starfield.dispose();
     this.nebula.dispose();
+    this.pillars.dispose();
     this.star.dispose();
     for (const planet of this.planets) planet.dispose();
     this.blackHole.dispose();

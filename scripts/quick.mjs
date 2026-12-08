@@ -49,7 +49,7 @@ try {
     await page.waitForTimeout(1000);
   }
 
-  await page.evaluate(() => window.__atlas.warp(5));
+  await page.evaluate(() => window.__atlas.warp(6));
   await page.waitForTimeout(1600);
   await shot('quick-abyss');
   await page.evaluate(() => window.__atlas.focus('vesper'));

@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#02030a" />
+    <meta
+      name="description"
+      content="ATLAS — The Living Universe. An interactive deep-field expedition through a procedural cosmos."
+    />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%2302030a'/%3E%3Ccircle cx='32' cy='32' r='9' fill='none' stroke='%238fe6ff' stroke-width='1.2'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%238fe6ff' stroke-opacity='.35' stroke-width='.8'/%3E%3Cpath d='M32 4v10M32 50v10M4 32h10M50 32h10' stroke='%23f4c489' stroke-opacity='.7' stroke-width='.8'/%3E%3C/svg%3E" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Manrope:wght@200;300;400;500&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./style.css" />
+    <title>ATLAS — The Living Universe</title>
+  </head>
+  <body class="is-loading">
+    <div id="app">
+      <canvas id="stage" aria-hidden="true"></canvas>
+      <div class="vignette" aria-hidden="true"></div>
+      <div class="grain" aria-hidden="true"></div>
+
+      <!-- ── Loading ─────────────────────────────────────────────── -->
+      <div class="loader" id="loader" role="status" aria-live="polite">
+        <div class="loader__edge loader__edge--tl">
+          <span>ATLAS OBSERVATORY</span>
+          <span>DEEP FIELD PROGRAM</span>
+        </div>
+        <div class="loader__edge loader__edge--tr">
+          <span>LAT 00.0000</span>
+          <span>LON 00.0000</span>
+        </div>
+
+        <div class="loader__center">
+          <div class="loader__brand">
+            <span class="loader__wordmark">ATLAS</span>
+            <span class="loader__universe">THE LIVING UNIVERSE</span>
+          </div>
+          <div class="loader__sigil" aria-hidden="true">
+            <span class="loader__orbit"></span>
+            <span class="loader__core"></span>
+          </div>
+          <p class="loader__eyebrow">INITIALISING DEEP FIELD</p>
+          <div class="loader__track"><span id="loader-fill"></span></div>
+          <div class="loader__meta">
+            <span id="loader-status">CALIBRATING OPTICS</span>
+            <span id="loader-pct">00</span>
+          </div>
+        </div>
+
+        <div class="loader__edge loader__edge--bl">
+          <span>SHADER ARRAY / ONLINE</span>
+        </div>
+        <div class="loader__edge loader__edge--br">
+          <span>ATLAS · MMXXVI</span>
+        </div>
+      </div>
+
+      <!-- ── Opening titles ──────────────────────────────────────── -->
+      <section class="intro" id="intro" aria-labelledby="intro-title">
+        <div class="intro__wash" aria-hidden="true"></div>
+        <div class="intro__bracket intro__bracket--tl" aria-hidden="true"></div>
+        <div class="intro__bracket intro__bracket--br" aria-hidden="true"></div>
+
+        <div class="intro__content">
+          <div class="intro__eyebrow">
+            <span class="intro__tick"></span>
+            <span>A CARTOGRAPHY OF THE UNKNOWN</span>
+            <span class="intro__tick"></span>
+          </div>
+
+          <h1 class="intro__title" id="intro-title" data-text="ATLAS">ATLAS</h1>
+
+          <div class="intro__rule" aria-hidden="true">
+            <span></span>
+            <i></i>
+            <span></span>
+          </div>
+
+          <p class="intro__subtitle">THE LIVING UNIVERSE</p>
+
+          <p class="intro__quote">
+            &ldquo;Somewhere between nothing and infinity,<br />
+            everything begins.&rdquo;
+          </p>
+
+          <button class="enter" id="enter" type="button" disabled>
+            <span class="enter__halo" aria-hidden="true"></span>
+            <span class="enter__label">ENTER THE UNIVERSE</span>
+            <span class="enter__arrow" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none">
+                <path d="M4 12h15M13 6l6 6-6 6" stroke="currentColor" stroke-width="1" />
+              </svg>
+            </span>
+          </button>
+
+          <p class="intro__hint" id="intro-hint">PREPARING THE FIELD</p>
+        </div>
+
+        <div class="intro__corner intro__corner--bl">
+          <span>FIELD OBSERVATION</span>
+          <b>No. 001</b>
+        </div>
+        <div class="intro__corner intro__corner--br">
+          <span>BEST EXPERIENCED</span>
+          <b>WITH SOUND</b>
+        </div>
+      </section>
+
+      <!-- ── Live interface ──────────────────────────────────────── -->
+      <header class="topbar" id="topbar">
+        <button class="brand" id="home-brand" type="button" aria-label="Return to the overview">
+          <span class="brand__name">ATLAS</span>
+          <span class="brand__sub">THE LIVING UNIVERSE</span>
+        </button>
+
+        <div class="topbar__status">
+          <span class="status-dot"></span>
+          <span>FIELD ACTIVE</span>
+          <span class="topbar__separator"></span>
+          <span id="topbar-coord">DEEP FIELD · SECTOR 07</span>
+        </div>
+
+        <div class="controls" role="group" aria-label="Experience controls">
+          <button class="control" data-action="audio" type="button" aria-label="Toggle sound" aria-pressed="false">
+            <svg class="icon icon--sound" viewBox="0 0 24 24" fill="none">
+              <path d="M4 9.5v5h3.2L12 18V6L7.2 9.5H4Z" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round" />
+              <path class="sound-wave" d="M15.5 9.2a4 4 0 0 1 0 5.6M18.2 6.5a7.8 7.8 0 0 1 0 11" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" />
+              <path class="sound-slash" d="M15 5.5l6 13" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" />
+            </svg>
+            <span class="control__tip">SOUND</span>
+          </button>
+
+          <button class="control" data-action="autopilot" type="button" aria-label="Toggle autopilot" aria-pressed="false">
+            <svg class="icon" viewBox="0 0 24 24" fill="none">
+              <circle cx="12" cy="12" r="7.2" stroke="currentColor" stroke-width="1.1" />
+              <circle cx="12" cy="12" r="2" fill="currentColor" />
+              <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" />
+            </svg>
+            <span class="control__tip">AUTO</span>
+          </button>
+
+          <button class="control" data-action="pause" type="button" aria-label="Pause universe" aria-pressed="false">
+            <svg class="icon icon--pause" viewBox="0 0 24 24" fill="none">
+              <path class="pause-bars" d="M9 6v12M15 6v12" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
+              <path class="play-triangle" d="M8.5 6.5l9 5.5-9 5.5v-11Z" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round" />
+            </svg>
+            <span class="control__tip">PAUSE</span>
+          </button>
+
+          <button class="control" data-action="home" type="button" aria-label="Return to the beginning">
+            <svg class="icon" viewBox="0 0 24 24" fill="none">
+              <path d="M4.8 14.5a8 8 0 1 1 1.2 4" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" />
+              <path d="M4 9.5v5.2h5.2" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span class="control__tip">OVERVIEW</span>
+          </button>
+
+          <span class="controls__rule" aria-hidden="true"></span>
+
+          <button class="control control--text" data-action="quality" type="button" aria-label="Change render quality">
+            <span class="control__quality" id="quality-label">AUTO</span>
+            <span class="control__tip">QUALITY</span>
+          </button>
+        </div>
+      </header>
+
+      <div class="rail" id="rail" aria-label="Journey sections"></div>
+
+      <section class="caption" id="caption" aria-live="polite">
+        <div class="caption__index"><span id="caption-number">01</span><i></i><span id="caption-total">07</span></div>
+        <h2 class="caption__title" id="caption-title">ORIGIN</h2>
+        <p class="caption__sub" id="caption-sub">AT THE EDGE OF THE KNOWN</p>
+      </section>
+
+      <div class="scroll-cue" id="scroll-cue">
+        <span>SCROLL TO TRAVERSE</span>
+        <i><b></b></i>
+      </div>
+
+      <div class="object-label" id="object-label" aria-hidden="true">
+        <span class="object-label__ret"></span>
+        <span class="object-label__line"></span>
+        <div class="object-label__body">
+          <span class="object-label__index" id="label-index">01</span>
+          <span class="object-label__name" id="label-name">VELA PRIME</span>
+          <span class="object-label__type" id="label-type">MAIN-SEQUENCE STAR</span>
+        </div>
+      </div>
+
+      <aside class="dossier" id="dossier" aria-labelledby="dossier-title" aria-hidden="true">
+        <div class="dossier__topline">
+          <span id="dossier-kicker">OBSERVATION 01</span>
+          <button class="dossier__close" id="dossier-close" type="button" aria-label="Close observation">
+            <svg viewBox="0 0 20 20" fill="none"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1" /></svg>
+          </button>
+        </div>
+        <h2 class="dossier__title" id="dossier-title">VELA PRIME</h2>
+        <p class="dossier__class" id="dossier-class">G2V MAIN-SEQUENCE STAR</p>
+        <p class="dossier__desc" id="dossier-desc"></p>
+        <dl class="dossier__data">
+          <div><dt>DISTANCE</dt><dd id="data-distance">—</dd></div>
+          <div><dt>DIAMETER</dt><dd id="data-diameter">—</dd></div>
+          <div><dt>PERIOD</dt><dd id="data-period">—</dd></div>
+          <div><dt>SIGNATURE</dt><dd id="data-signature">—</dd></div>
+        </dl>
+        <div class="dossier__foot">
+          <span class="dossier__pulse"></span>
+          <span>LIVE TELEMETRY</span>
+        </div>
+        <button class="dossier__action" id="dossier-action" type="button">
+          <span>RESUME THE JOURNEY</span>
+          <svg viewBox="0 0 24 24" fill="none"><path d="M4 12h15M13 6l6 6-6 6" stroke="currentColor" stroke-width="1" /></svg>
+        </button>
+      </aside>
+
+      <div class="sequence-note" id="sequence-note" aria-live="polite">
+        <span class="sequence-note__line"></span>
+        <span id="sequence-text">GRAVITATIONAL LENS ACTIVE</span>
+        <span class="sequence-note__line"></span>
+      </div>
+
+      <div class="pause-mark" id="pause-mark"><span></span>UNIVERSE PAUSED</div>
+      <div class="toast" id="toast" role="status"></div>
+      <div class="flash" id="flash" aria-hidden="true"></div>
+      <div class="preload-fallback" id="fallback" hidden>
+        <p>ATLAS requires WebGL 2.</p>
+        <span>Please open this experience in a current desktop browser with hardware acceleration enabled.</span>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

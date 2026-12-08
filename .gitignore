@@ -1,0 +1,9 @@
+node_modules/
+dist/
+qa/
+.playwright-mcp/
+.vite/
+coverage/
+*.log
+.DS_Store
+Thumbs.db

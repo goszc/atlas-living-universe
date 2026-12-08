@@ -1,0 +1,28 @@
+{
+  "name": "atlas-living-universe",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "typecheck": "tsc --noEmit",
+    "qa:visual": "node scripts/qa.mjs",
+    "qa:quick": "node scripts/quick.mjs",
+    "qa:behavior": "node scripts/behavior.mjs",
+    "qa:mobile": "node scripts/mobile.mjs",
+    "qa:perf": "node scripts/perf.mjs"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "playwright-core": "^1.65.2",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.2"
+  },
+  "description": "ATLAS ? The Living Universe. A procedural, cinematic Three.js experience.",
+  "author": "ATLAS"
+}
